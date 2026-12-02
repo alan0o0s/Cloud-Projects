@@ -1,5 +1,7 @@
 # Cloud Projects — AWS, Azure & GCP
 
+![Uploading image.png…]()
+
 This repository contains cloud projects that I designed and implemented across **Amazon Web Services (AWS)**, **Microsoft Azure**, and **Google Cloud Platform (GCP)**.
 
 The projects reflect hands-on experience building, configuring, and documenting cloud infrastructure and services.
