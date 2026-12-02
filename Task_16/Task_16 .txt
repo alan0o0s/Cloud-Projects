@@ -1,0 +1,300 @@
+Task-16: Hub-and-Spoke Architecture with Transit Gateway, Network Firewall, Load Balancer, and Auto Scaling
+
+Introduction:
+
+In this design, we will implement a centralized and secure AWS network architecture using a Hub-and-Spoke model.
+
+The Hub-VPC will contain shared networking and security components such as AWS Network Firewall, Internet Gateway, Jump Server, and Application Load Balancer.
+
+The Spoke-VPC will host the application workload using an Auto Scaling Group. The application instances will run in private subnets and will not be exposed directly to the internet.
+
+Traffic will be routed through AWS Transit Gateway, and AWS Network Firewall will be used to inspect and control traffic between the Hub-VPC, Spoke-VPC, and the internet.
+
+Components:
+
+1. VPC Setup:
+
+Hub-VPC
+
+CIDR block:
+10.0.0.0/16
+
+Subnets:
+Firewall subnet: 10.0.1.0/24
+Jump-Server subnet: 10.0.2.0/24
+Load Balancer subnet: 10.0.3.0/24
+Transit Gateway subnet: 10.0.4.0/24
+
+Spoke-VPC
+
+CIDR block:
+20.0.0.0/16
+
+Private subnets:
+Spoke-App-Subnet-1: 20.0.1.0/24
+Spoke-App-Subnet-2: 20.0.2.0/24
+Transit Gateway subnet: 20.0.3.0/24
+
+2. Internet Gateway:
+
+Deploy an Internet Gateway in the Hub-VPC.
+
+Attach the Internet Gateway to the Hub-VPC.
+
+Configure the Hub-VPC route tables so that:
+
+* The Jump Server can access the internet as needed.
+* The Application Load Balancer can receive traffic from the internet.
+* The Spoke-VPC private subnets do not have direct internet access.
+
+3. Transit Gateway:
+
+Create an AWS Transit Gateway.
+
+Attach the Hub-VPC to the Transit Gateway.
+
+Attach the Spoke-VPC to the Transit Gateway.
+
+Configure Transit Gateway route tables to allow traffic between the Hub-VPC and the Spoke-VPC.
+
+4. AWS Network Firewall:
+
+Deploy AWS Network Firewall in the Hub-VPC Firewall subnet.
+
+Create a Firewall Policy.
+
+Create firewall rule groups to control traffic between the Hub-VPC, Spoke-VPC, and the internet.
+
+Example rules:
+
+* Allow HTTP traffic on port 80.
+* Allow HTTPS traffic on port 443.
+* Allow DNS traffic on port 53.
+* Block unwanted outbound traffic.
+* Log allowed and denied traffic.
+
+5. Jump Server:
+
+Launch one EC2 instance in the Hub-VPC Jump-Server subnet.
+
+Recommended configuration:
+
+AMI: Amazon Linux or Windows Server
+Public IP: Enabled
+Security Group: Allow SSH or RDP only from your public IP
+
+The Jump Server will be used to access and manage private instances in the Spoke-VPC.
+
+6. Application Load Balancer:
+
+Deploy an Application Load Balancer in the Hub-VPC.
+
+Recommended configuration:
+
+Load Balancer type: Application Load Balancer
+Scheme: Internet-facing
+Listener: HTTP port 80
+VPC: Hub-VPC
+Subnets: Load Balancer subnet
+Security Group: Allow HTTP 80 from the internet
+
+7. Target Group:
+
+Create a Target Group for the Application Load Balancer.
+
+Target type:
+IP addresses
+
+Protocol:
+HTTP
+
+Port:
+80
+
+Health check path:
+/
+
+Register the private IP addresses of the application instances running in the Spoke-VPC as targets.
+
+Note:
+Because the Application Load Balancer is in the Hub-VPC and the application instances are in the Spoke-VPC, the Target Group should use IP target type.
+
+8. Auto Scaling Group in Spoke-VPC:
+
+Create a Launch Template for the application instances.
+
+Recommended configuration:
+
+AMI: Amazon Linux
+Instance type: t2.micro or t3.micro
+Subnet: Spoke private subnets
+Public IP: Disabled
+Security Group: Allow HTTP 80 from Hub-VPC / ALB source and allow SSH from Jump Server
+
+Use the following User Data to install a simple web application:
+
+#!/bin/bash
+yum update -y
+yum install -y httpd
+systemctl enable httpd
+systemctl start httpd
+echo “CloudMart Application - Running from Spoke Auto Scaling Group - $(hostname)” > /var/www/html/index.html
+
+Create an Auto Scaling Group in the Spoke-VPC private subnets.
+
+Auto Scaling configuration:
+
+Minimum capacity: 2
+Desired capacity: 2
+Maximum capacity: 4
+
+9. Routing Configuration:
+
+Configure Hub-VPC route tables:
+
+* Hub-VPC should route traffic to the Spoke-VPC CIDR through the Transit Gateway.
+* Traffic that must be inspected should pass through AWS Network Firewall.
+* Internet-bound traffic should be routed through the correct firewall and internet path.
+
+Configure Spoke-VPC route tables:
+
+* Spoke private subnets should route traffic to the Hub-VPC through the Transit Gateway.
+* Spoke private subnets should not have direct internet access.
+* Application traffic from the ALB should be able to reach the Spoke application instances through the Transit Gateway.
+
+Configure Transit Gateway route tables:
+
+* Route traffic to Hub-VPC attachment.
+* Route traffic to Spoke-VPC attachment.
+* Ensure return traffic is routed correctly.
+
+10. Security Groups:
+
+Application Load Balancer Security Group:
+
+Inbound:
+Allow HTTP 80 from 0.0.0.0/0
+
+Outbound:
+Allow HTTP 80 to the Spoke application private subnet CIDR
+
+Jump Server Security Group:
+
+Inbound:
+Allow SSH 22 or RDP 3389 from your public IP only
+
+Outbound:
+Allow SSH 22 or RDP 3389 to Spoke-VPC private instances
+
+Spoke Application Instances Security Group:
+
+Inbound:
+Allow HTTP 80 from Hub-VPC CIDR or ALB subnet CIDR
+Allow SSH 22 from Jump Server private IP or Jump Server security group if supported by the design
+
+Outbound:
+Allow required outbound traffic based on the test scenario
+
+11. Testing and Verification:
+
+Launch one EC2 instance as Jump Server in the Hub-VPC.
+
+Create an Auto Scaling Group in the Spoke-VPC with two running application instances.
+
+Access the Application Load Balancer DNS name from a browser.
+
+Verify that the web page loads successfully.
+
+Example output:
+CloudMart Application - Running from Spoke Auto Scaling Group
+
+Refresh the page multiple times and verify that traffic is distributed across the application instances.
+
+From the Jump Server, connect to the private application instances in the Spoke-VPC using their private IP addresses.
+
+Verify that the application instances do not have public IP addresses.
+
+Terminate one application instance and verify that Auto Scaling launches a replacement instance.
+
+Register the new private IP in the Target Group if manual IP registration is used.
+
+Verify that the Target Group health check shows healthy targets.
+
+Test firewall rules by allowing approved traffic and blocking unwanted traffic.
+
+Review AWS Network Firewall logs to confirm allowed and denied traffic.
+
+Scenario Testing:
+
+Validate the following:
+
+1. Hub-VPC is created successfully.
+2. Spoke-VPC is created successfully.
+3. Hub-VPC subnets are created.
+4. Spoke-VPC private subnets are created.
+5. Internet Gateway is attached to the Hub-VPC.
+6. Transit Gateway is created successfully.
+7. Hub-VPC is attached to the Transit Gateway.
+8. Spoke-VPC is attached to the Transit Gateway.
+9. AWS Network Firewall is deployed in the Hub-VPC.
+10. Firewall Policy and Rule Groups are configured.
+11. Jump Server is running in the Hub-VPC.
+12. Application Load Balancer is deployed in the Hub-VPC.
+13. Target Group is created using IP target type.
+14. Auto Scaling Group is created in the Spoke-VPC.
+15. Application instances are running in private subnets.
+16. Application instances do not have public IP addresses.
+17. ALB can forward traffic to the application instances in the Spoke-VPC.
+18. Target Group health checks are healthy.
+19. Jump Server can access the private application instances.
+20. Auto Scaling replaces unhealthy or terminated instances.
+21. Spoke-VPC traffic is routed through the Transit Gateway.
+22. Traffic is inspected by AWS Network Firewall.
+23. Firewall logs show allowed and denied traffic.
+
+Deliverables:
+
+Submit screenshots for:
+
+1. Hub-VPC and CIDR block.
+2. Spoke-VPC and CIDR block.
+3. Hub-VPC subnets.
+4. Spoke-VPC subnets.
+5. Internet Gateway attached to Hub-VPC.
+6. Transit Gateway created.
+7. Hub-VPC Transit Gateway attachment.
+8. Spoke-VPC Transit Gateway attachment.
+9. AWS Network Firewall created.
+10. Firewall Policy and Rule Groups.
+11. Jump Server running in Hub-VPC.
+12. Application Load Balancer created in Hub-VPC.
+13. Target Group with IP target type.
+14. Auto Scaling Group in Spoke-VPC.
+15. Running application instances in private subnets.
+16. Target Group healthy targets.
+17. Successful access to the application using ALB DNS name.
+18. Successful access from Jump Server to private application instances.
+19. Route tables for Hub-VPC.
+20. Route tables for Spoke-VPC.
+21. Transit Gateway route table.
+22. AWS Network Firewall logs.
+
+Cleanup:
+
+After completing the task, delete the created resources to avoid unwanted cost:
+
+1. Delete the Auto Scaling Group.
+2. Delete the Launch Template if no longer needed.
+3. Terminate the Jump Server.
+4. Delete the Application Load Balancer.
+5. Delete the Target Group.
+6. Delete AWS Network Firewall.
+7. Delete Firewall Policy and Rule Groups if no longer needed.
+8. Delete Transit Gateway attachments.
+9. Delete Transit Gateway.
+10. Delete route table entries.
+11. Detach and delete the Internet Gateway.
+12. Delete subnets.
+13. Delete Hub-VPC and Spoke-VPC.
+
+Enjoy your trip! ✈️
