@@ -1,6 +1,7 @@
 # Cloud Projects — AWS, Azure & GCP
 
-![Uploading image.png…]()
+<img width="2056" height="765" alt="Anas Elfeky Multi-Cloud Engineer Banner" src="https://github.com/user-attachments/assets/c7bc85f2-d910-4c8b-b628-07dabfdf38de" />
+
 
 This repository contains cloud projects that I designed and implemented across **Amazon Web Services (AWS)**, **Microsoft Azure**, and **Google Cloud Platform (GCP)**.
 
